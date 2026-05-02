@@ -130,7 +130,7 @@ Simply upload your study materials in any format — the AI reads, listens, and 
 | all-MiniLM-L6-v2 | Text embeddings (384-dim) |
 | openai/clip-vit-base-patch32 | Image embeddings (512-dim) |
 | Salesforce/blip-image-captioning-base | Auto image captioning |
-| openai/whisper-base | Audio → text transcription |
+| openai/whisper-base | Audio transcription |
 | cross-encoder/ms-marco-MiniLM-L-6-v2 | Result reranking |
 
 ### Infrastructure
@@ -151,6 +151,7 @@ multimodal-rag/
 ├── backend/
 │   ├── main.py               # All FastAPI routes and AI pipeline
 │   ├── requirements.txt      # Python dependencies
+│   ├── Dockerfile            # Backend Docker config
 │   └── .env                  # API keys — NOT committed to GitHub
 │
 ├── frontend/
@@ -158,56 +159,52 @@ multimodal-rag/
 │   │   ├── App.jsx           # Main UI component
 │   │   └── GraphView.js      # Knowledge graph visualization
 │   ├── package.json
+│   ├── Dockerfile            # Frontend Docker config
 │   └── public/
 │
+├── docker-compose.yml        # Run entire project with one command
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## ⚙️ Installation & Setup
+## ⚙️ Prerequisites
 
-### Prerequisites
-Make sure you have these installed:
-- ✅ Python 3.11+
-- ✅ Node.js 18+
-- ✅ FFmpeg (required for audio)
-- ✅ Git
+Make sure you have these installed before starting:
 
-### 1. Clone the Repository
+| Tool | Version | Download |
+|---|---|---|
+| Python | 3.11+ | https://python.org |
+| Node.js | 18+ | https://nodejs.org |
+| FFmpeg | Latest | https://ffmpeg.org |
+| Git | Latest | https://git-scm.com |
+
+### FFmpeg Setup (Windows)
+1. Download from https://ffmpeg.org/download.html
+2. Extract zip to `C:\ffmpeg`
+3. Add `C:\ffmpeg\bin` to System PATH
+4. Open new terminal and test:
 ```bash
-git clone https://github.com/SNSanjana/multimodal-rag-assistant.git
-cd multimodal-rag-assistant
+ffmpeg -version
 ```
 
-### 2. Backend Setup
-```bash
-cd backend
+---
 
-# Create virtual environment
-python -m venv venv
+## 🔑 API Keys Required
 
-# Activate (Windows)
-venv\Scripts\activate
+| Service | Purpose | Get it here |
+|---|---|---|
+| Pinecone | Vector database | https://app.pinecone.io |
+| Groq | LLM inference | https://console.groq.com |
 
-# Install dependencies
-pip install -r requirements.txt
-```
+Both are **free** to sign up.
 
-### 3. Environment Variables
-Create a file called `.env` inside the `backend/` folder:
-```
-PINECONE_API_KEY=your_pinecone_api_key_here
-GROQ_API_KEY=your_groq_api_key_here
-```
+---
 
-Get your free API keys from:
-- 🔑 Pinecone → https://app.pinecone.io → API Keys
-- 🔑 Groq → https://console.groq.com → API Keys
+## 🗄️ Pinecone Index Setup
 
-### 4. Pinecone Index Setup
-Create **3 indexes** in your Pinecone dashboard with these exact settings:
+Create **3 indexes** in your Pinecone dashboard:
 
 | Index Name | Dimensions | Metric | Cloud | Region |
 |---|---|---|---|---|
@@ -215,58 +212,134 @@ Create **3 indexes** in your Pinecone dashboard with these exact settings:
 | `image-index` | 512 | cosine | AWS | us-east-1 |
 | `audio-index` | 384 | cosine | AWS | us-east-1 |
 
-### 5. FFmpeg Setup (Windows)
-1. Download from https://ffmpeg.org/download.html
-2. Extract and add the `bin` folder to your System PATH
-3. Test: open terminal and run `ffmpeg -version`
+---
 
-### 6. Run the Backend
+## 🚀 How to Run
+
+### Option 1 — Run Locally (Recommended for Development)
+
+#### Step 1 — Clone the Repository
+```bash
+git clone https://github.com/SNSanjana/multimodal-rag-assistant.git
+cd multimodal-rag-assistant
+```
+
+#### Step 2 — Backend Setup
 ```bash
 cd backend
+
+# Create virtual environment
+python -m venv venv
+
+# Activate virtual environment (Windows)
 venv\Scripts\activate
+
+# Activate virtual environment (Mac/Linux)
+source venv/bin/activate
+
+# Install all dependencies
+pip install -r requirements.txt
+```
+
+#### Step 3 — Create Environment File
+Create a file called `.env` inside the `backend/` folder:
+```
+PINECONE_API_KEY=your_pinecone_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+#### Step 4 — Start the Backend
+```bash
+# Make sure venv is active (you see (venv) in terminal)
+cd backend
 uvicorn main:app --reload
 ```
-- Backend: `http://localhost:8000`
-- API Docs: `http://localhost:8000/docs`
 
-### 7. Run the Frontend
-Open a new terminal:
+✅ Backend is running at → `http://localhost:8000`
+📖 API documentation at → `http://localhost:8000/docs`
+
+You will see models loading in terminal:
+```
+Loading models...
+Loading reranker...
+✅ All models loaded!
+INFO: Uvicorn running on http://127.0.0.1:8000
+```
+
+> **Note:** First run will download AI models (~1-2 GB). This takes time only once.
+
+#### Step 5 — Start the Frontend
+Open a **new terminal** (keep backend running):
 ```bash
 cd frontend
 npm install
 npm start
 ```
-- Frontend: `http://localhost:3000`
+
+✅ Frontend is running at → `http://localhost:3000`
+
+Browser will open automatically. If not, go to `http://localhost:3000` manually.
 
 ---
 
-## 💡 How to Use
+### Option 2 — Run with Docker
+
+#### Prerequisites
+- Docker Desktop installed → https://www.docker.com/products/docker-desktop
+
+#### Step 1 — Clone the Repository
+```bash
+git clone https://github.com/SNSanjana/multimodal-rag-assistant.git
+cd multimodal-rag-assistant
+```
+
+#### Step 2 — Create Environment File
+Create `backend/.env`:
+```
+PINECONE_API_KEY=your_pinecone_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+#### Step 3 — Run Everything
+```bash
+docker-compose up --build
+```
+
+✅ Backend → `http://localhost:8000`
+✅ Frontend → `http://localhost:3000`
+
+#### Stop Docker
+```bash
+docker-compose down
+```
+
+---
+
+## 💡 How to Use the Application
 
 ### Step 1 — Upload Your Study Material
 
-| Button | What to upload |
-|---|---|
-| 📄 Upload PDF | Lecture notes, textbook chapters, study guides |
-| 🖼️ Upload Image | Diagrams, slides, whiteboard photos |
-| 🎵 Upload Audio | Recorded lectures, voice notes, class recordings |
+| Button | Accepted Formats | What it does |
+|---|---|---|
+| 📄 Upload PDF | `.pdf` | Indexes all text for search |
+| 🖼️ Upload Image | `.jpg`, `.png`, `.jpeg` | Generates caption + indexes |
+| 🎵 Upload Audio | `.mp3`, `.wav`, `.ogg` | Transcribes + indexes |
 
 ### Step 2 — Choose Search Mode
 
-| Mode | Best for |
+| Mode | What it searches |
 |---|---|
-| 🤖 Auto-detect | Not sure — let AI decide |
-| 📄 PDF Only | Questions from your uploaded PDF |
-| 🎵 Audio Only | Questions from your uploaded recording |
-| 🖼️ Images Only | Questions about uploaded images |
-| 📚 Mixed | Search PDF and Audio together |
+| 🤖 Auto-detect | AI picks best source automatically |
+| 📄 PDF Only | Only searches your uploaded PDF |
+| 🎵 Audio Only | Only searches your uploaded audio |
+| 🖼️ Images Only | Only searches your uploaded images |
+| 📚 Mixed | Searches PDF + Audio together |
 
 ### Step 3 — Ask Your Question
-
 Type any question related to your uploaded material and click **Ask Question**.
 
 ### Step 4 — View Knowledge Graph
-
-Click **Show Graph** to see a visual map of how your question relates to the retrieved content.
+Click **Show Graph** to see a visual map of how your question connects to retrieved content.
 
 ---
 
@@ -277,20 +350,21 @@ Click **Show Graph** to see a visual map of how your question relates to the ret
    "What is gradient descent?"
    "Explain the difference between supervised and unsupervised learning"
    "Summarize chapter 3"
+   "What are the key points in this document?"
 
 🎵 From recorded lecture:
    "What topics did the professor cover today?"
    "What did the teacher say about neural networks?"
-   "Was homework mentioned in the lecture?"
+   "Was any assignment mentioned in the lecture?"
 
-🖼️ From class diagram:
-   "What does this architecture diagram show?"
+🖼️ From class diagram or image:
+   "What does this diagram show?"
    "Explain the flowchart in the image"
-   "What process is shown in this diagram?"
+   "What process is illustrated here?"
 
-📚 Mixed search:
+📚 Mixed — searching everything:
    "Give me a complete summary of today's class"
-   "What are the key points from all materials?"
+   "What are the key points from all my materials?"
 ```
 
 ---
@@ -299,41 +373,79 @@ Click **Show Graph** to see a visual map of how your question relates to the ret
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | Health check |
-| POST | `/upload` | Upload and index a PDF |
+| GET | `/` | Health check — confirms server is running |
+| POST | `/upload` | Upload and index a PDF file |
 | POST | `/upload-image` | Upload and index an image |
-| POST | `/upload-audio` | Upload and transcribe audio |
-| POST | `/query` | Query PDF and audio content |
-| POST | `/query-image` | Query image content |
+| POST | `/upload-audio` | Upload and transcribe audio file |
+| POST | `/query` | Query across PDF and audio content |
+| POST | `/query-image` | Query across image content |
 | POST | `/graph` | Get knowledge graph nodes and edges |
 | DELETE | `/clear-all` | Clear all Pinecone indexes |
 | DELETE | `/clear-pdf` | Clear PDF index only |
-| GET | `/check-audio` | Check audio index contents |
+| GET | `/check-audio` | Debug — check audio index contents |
 
----
+### Example Query Request
+```json
+POST /query
+{
+  "query": "What is machine learning?",
+  "filename": "lecture1.pdf",
+  "type": "pdf"
+}
+```
 
-## 🔒 Security & Privacy
-
-- Your `.env` file with API keys is never committed to GitHub
-- All uploaded content is stored as vector embeddings — not raw files
-- Each session tracks filenames so queries only search your uploaded content
-- CORS configured for local development
+### Example Query Response
+```json
+{
+  "answer": "Machine learning is a subset of AI that enables systems to learn from data...",
+  "type_used": "pdf",
+  "filename_filter": "lecture1.pdf"
+}
+```
 
 ---
 
 ## 🐛 Common Issues & Fixes
 
-| Problem | Fix |
-|---|---|
-| `uvicorn not recognized` | Activate venv first: `venv\Scripts\activate` |
-| `GROQ_API_KEY not set` | Check `.env` file is in `backend/` folder |
-| Audio not transcribing | Make sure FFmpeg is installed and in PATH |
-| Wrong answers from old PDF | Hit `DELETE /clear-all` in Swagger UI and re-upload |
-| Image upload failing | Check `image-index` exists in Pinecone with 512 dims |
+| Problem | Cause | Fix |
+|---|---|---|
+| `uvicorn not recognized` | venv not active | Run `venv\Scripts\activate` first |
+| `GROQ_API_KEY not set` | .env not found | Check `.env` is inside `backend/` folder |
+| Audio not transcribing | FFmpeg missing | Install FFmpeg and add to PATH |
+| Wrong answers from old PDF | Old data in Pinecone | Hit `DELETE /clear-all` in Swagger UI |
+| Image upload failing | Wrong index dimensions | Check `image-index` has 512 dims in Pinecone |
+| Models downloading slowly | First run only | Wait — downloads only happen once |
+| Frontend not connecting | Backend not running | Start backend first on port 8000 |
 
 ---
 
+## 🔒 Security Notes
 
+- Never commit your `.env` file — it is listed in `.gitignore`
+- API keys are loaded at runtime via `python-dotenv`
+- All uploaded content is stored as vector embeddings — not raw files
+- Each query is filtered by filename so you only get answers from your own uploads
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch:
+```bash
+git checkout -b feature/your-feature-name
+```
+3. Make your changes and commit:
+```bash
+git commit -m "feat: describe what you added"
+```
+4. Push to your branch:
+```bash
+git push origin feature/your-feature-name
+```
+5. Open a Pull Request on GitHub
+
+---
 
 
 
@@ -349,4 +461,5 @@ Ramaiah Institute of Technology (MSRIT), Bangalore
 ```
 
 ---
+
 
